@@ -22,7 +22,7 @@ Opening `index.html` directly as a file does not work: the browser blocks readin
 2. Settings → Pages → Deploy from branch → `main` / root.
 3. The site is at `https://<user>.github.io/yelp-to-market/`.
 
-Map tiles (CARTO / OpenStreetMap) need an internet connection; everything else works offline.
+Map tiles (OpenStreetMap) need an internet connection; everything else works offline.
 
 ## Update the data
 Re-run `08_demo_export` in Databricks, download the zip and replace `data/` and `images/`.

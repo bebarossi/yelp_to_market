@@ -581,8 +581,8 @@ function drawMap(d) {
   if (map) { map.remove(); map = null; }
   if (typeof L === "undefined") { $("#map").innerHTML = `<div class="empty">Map not available.</div>`; return; }
   map = L.map("map", {scrollWheelZoom:false});
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-    attribution:'&copy; OpenStreetMap contributors &copy; CARTO', maxZoom:18}).addTo(map);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom:19}).addTo(map);
   const home = [d.latitude, d.longitude], pts = [home];
   L.marker(home, {icon:L.divIcon({className:"", html:`<div class="mk home">★</div>`, iconSize:[34,34], iconAnchor:[17,17]})})
     .addTo(map).bindPopup(`<b>${esc(d.name)}</b><br>${esc(d.city)}, ${esc(d.state)} · current location`);
