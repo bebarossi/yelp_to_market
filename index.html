@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yelp to Market</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<script src="vendor/leaflet/leaflet.js"></script>
+<style>
+:root{
+  --red:#d32323; --red-dark:#af0606; --ink:#2d2e2f; --muted:#6e7072; --line:#ebebeb; --bg:#f7f7f7;
+  --proven:#0b7a75; --weak:#e07a00; --white:#5b4bb7; --good:#1a8a3a; --warn:#b26b00;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink);font-family:"Nunito",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:15px;line-height:1.45}
+a{color:inherit;text-decoration:none}
+button,select,input{font-family:inherit;font-size:14px}
+h1,h2,h3,h4{margin:0;font-weight:800;letter-spacing:-.01em}
+
+/* header */
+header.top{background:#fff;color:var(--ink);position:sticky;top:0;z-index:1000;border-bottom:1px solid var(--line);box-shadow:0 1px 6px rgba(0,0,0,.05)}
+.top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:22px;padding:12px 24px}
+.brand{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.brand img{height:34px;display:block}
+.brand .word{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.brand .word b{font-weight:800;opacity:.85}
+.search{flex:1;display:flex;max-width:620px;background:#fff;border-radius:6px;overflow:hidden;border:1px solid #d6d6d6;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.search input{flex:1;border:0;padding:11px 14px;outline:none;color:var(--ink);min-width:0}
+.search input+input{border-left:1px solid var(--line);max-width:200px}
+.search button{border:0;background:var(--red);color:#fff;padding:0 18px;cursor:pointer;font-weight:700}
+nav.links{margin-left:auto;display:flex;gap:6px}
+nav.links a{padding:8px 12px;border-radius:4px;font-weight:700}
+nav.links a:hover{background:#f3f3f3} nav.links a.on{color:var(--red)}
+
+main{max-width:1240px;margin:0 auto;padding:24px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+/* list page */
+.list-wrap{display:grid;grid-template-columns:250px 1fr;gap:32px}
+aside.filters{position:sticky;top:84px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;padding-right:6px}
+.filters h3{font-size:18px;margin-bottom:14px}
+.fgroup{border-bottom:1px solid var(--line);padding:14px 0}
+.fgroup:first-of-type{padding-top:0}
+.fgroup h4{font-size:14px;margin-bottom:8px}
+.fgroup select{width:100%;padding:8px;border:1px solid #ccc;border-radius:4px;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip-btn{border:1px solid #ccc;background:#fff;border-radius:18px;padding:5px 12px;cursor:pointer;font-weight:600}
+.chip-btn.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.check{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer}
+.reset{margin-top:14px;background:none;border:0;color:var(--red);font-weight:700;cursor:pointer;padding:0}
+.results-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+.results-head h1{font-size:26px}
+.results-head select{padding:7px;border:1px solid #ccc;border-radius:4px}
+.card{display:grid;grid-template-columns:200px 1fr;gap:20px;padding:18px;border:1px solid var(--line);border-radius:8px;margin-bottom:16px;cursor:pointer;transition:box-shadow .15s}
+.card:hover{box-shadow:0 2px 14px rgba(0,0,0,.12)}
+.thumb{width:200px;height:200px;border-radius:6px;object-fit:cover;background:#eee;display:block}
+.ph{display:flex;align-items:center;justify-content:center;font-size:56px;font-weight:800;color:#fff}
+.card h2{font-size:20px;margin-bottom:4px}
+.card h2 .n{color:var(--muted);font-weight:700;margin-right:4px}
+.rating{display:flex;align-items:center;gap:8px;margin:2px 0 6px}
+.stars{display:inline-flex;gap:2px}
+.stars i{width:20px;height:20px;border-radius:3px;background:#e0e0e0;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:13px}
+.stars.lg i{width:28px;height:28px;font-size:18px;border-radius:4px}
+.meta-line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.tag{background:#f0f0f0;border-radius:4px;padding:2px 8px;font-size:13px;font-weight:600}
+.dot{color:#bbb}
+.success{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;padding:3px 9px;border-radius:12px;background:#fdecec;color:var(--red-dark)}
+.props-line{margin-top:10px;font-size:13px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.props{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:16px;font-weight:700;font-size:13px;color:#fff}
+.pill .k{background:rgba(255,255,255,.25);border-radius:50%;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}
+.a-proven_market{background:var(--proven)} .a-weak_competition{background:var(--weak)} .a-white_space{background:var(--white)}
+.c-proven_market{color:var(--proven)} .c-weak_competition{color:var(--weak)} .c-white_space{color:var(--white)}
+.pager{display:flex;justify-content:center;gap:6px;margin:24px 0}
+.pager button{border:1px solid #ccc;background:#fff;border-radius:4px;padding:7px 12px;cursor:pointer;font-weight:700}
+.pager button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pager button:disabled{opacity:.4;cursor:default}
+.empty{padding:60px 0;text-align:center;color:var(--muted)}
+
+/* detail page */
+.hero{position:relative;height:340px;background:#222;overflow:hidden;margin:-24px -24px 0;border-radius:0}
+.hero img{width:100%;height:100%;object-fit:cover;filter:brightness(.55)}
+.hero .ph{height:100%;font-size:120px}
+.hero-in{position:absolute;left:0;right:0;bottom:0;padding:28px 32px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.hero h1{font-size:42px;line-height:1.1;margin-bottom:8px}
+.hero .rating{color:#fff;font-weight:700}
+.hero .tag{background:rgba(255,255,255,.2);color:#fff}
+.back{display:inline-block;margin:18px 0 8px;font-weight:700;color:var(--red)}
+.detail{display:grid;grid-template-columns:1fr 340px;gap:36px;margin-top:10px}
+section.block{padding:26px 0;border-bottom:1px solid var(--line)}
+section.block>h2{font-size:22px;margin-bottom:6px}
+section.block>p.lead{margin:0 0 16px;color:var(--muted)}
+.side-box{border:1px solid var(--line);border-radius:8px;padding:18px;margin-top:26px;position:sticky;top:84px}
+.side-box h3{font-size:16px;margin-bottom:10px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #f3f3f3;font-size:14px}
+.kv:last-child{border-bottom:0}
+.kv b{font-weight:700;text-align:right}
+.hours td{padding:2px 10px 2px 0;font-size:14px}
+
+#map{height:420px;border-radius:8px;border:1px solid var(--line);z-index:1}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:13px;font-weight:700}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.mk{width:30px;height:30px;border-radius:50%;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);font-size:14px}
+.mk.home{background:var(--red);width:34px;height:34px;font-size:16px}
+
+.summary-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.sum{border:1px solid var(--line);border-radius:8px;padding:14px;cursor:pointer}
+.sum:hover{box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.sum .rk{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.sum h3{font-size:20px;margin:4px 0}
+
+.prop{border:1px solid var(--line);border-radius:10px;margin:22px 0;overflow:hidden}
+.prop-head{display:flex;align-items:center;gap:16px;padding:18px 22px;color:#fff}
+.prop-head .num{font-size:40px;font-weight:800;line-height:1;opacity:.9}
+.prop-head h3{font-size:26px}
+.prop-head .sub{opacity:.9;font-weight:600}
+.prop-head .arch{margin-left:auto;text-align:right}
+.prop-head .arch b{display:block;font-size:16px}
+.prop-head .arch span{font-size:13px;opacity:.9}
+.prop-body{padding:20px 22px}
+.why{font-size:16px;font-weight:700;margin:0 0 14px}
+.advice{background:#fff8f0;border-left:4px solid var(--red);padding:14px 16px;border-radius:4px;margin-bottom:6px;font-size:15px}
+.advice-meta{font-size:12px;color:var(--muted);margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.sub-h{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:4px 0 10px}
+.bar{margin:0 0 11px}
+.bar .lbl{display:flex;justify-content:space-between;font-size:14px;font-weight:700}
+.bar .lbl em{font-style:normal;font-weight:600;color:var(--muted);font-size:12px}
+.bar .track{height:8px;background:#eee;border-radius:4px;overflow:hidden;margin-top:4px}
+.bar .fill{height:100%;border-radius:4px}
+.fill.good{background:var(--good)} .fill.bad{background:#c9c9c9} .fill.mid{background:#7aa7c7}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:var(--bg);border-radius:6px;padding:10px 12px}
+.stat .v{font-size:18px;font-weight:800}
+.stat .l{font-size:12px;color:var(--muted);font-weight:600}
+.pricemix{display:flex;height:10px;border-radius:5px;overflow:hidden;margin-top:6px}
+.pricemix span{display:block}
+.idea-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.idea{background:#eef6ff;color:#174a7c;border-radius:14px;padding:4px 11px;font-size:13px;font-weight:700}
+.idea.red{background:#fdecec;color:var(--red-dark)}
+.idea.green{background:#e8f6ec;color:#17602c}
+.warn{background:#fff6e0;border:1px solid #f2d28b;color:#7a5200;border-radius:6px;padding:9px 12px;font-size:13px;font-weight:600;margin-top:14px}
+
+.aspects{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px}
+.badge{font-size:11px;font-weight:800;padding:1px 7px;border-radius:10px;margin-left:6px;text-transform:uppercase;letter-spacing:.04em}
+.badge.s{background:#e8f6ec;color:#17602c} .badge.w{background:#fdecec;color:var(--red-dark)}
+.attr-groups{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px}
+.attr-groups h4{font-size:14px;margin-bottom:6px}
+
+/* about */
+.about h1{font-size:34px;margin:10px 0 8px}
+.about .intro{font-size:17px;max-width:760px;color:#444}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}
+.step{border:1px solid var(--line);border-radius:8px;padding:16px}
+.step .n{width:30px;height:30px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.step h3{font-size:16px;margin-bottom:4px}
+.archs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.archcard{border-radius:8px;padding:16px;color:#fff}
+.archcard h3{font-size:18px;margin-bottom:6px}
+.cards4{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th,table.t td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+table.t th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+table.t td.num{text-align:right;font-variant-numeric:tabular-nums}
+.limit-area{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:2px 8px;border-radius:10px;background:#f0f0f0}
+
+footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 24px;text-align:center;color:var(--muted);font-size:13px}
+.loading{padding:80px 0;text-align:center;color:var(--muted);font-weight:700}
+
+@media (max-width:900px){
+  .list-wrap,.detail{grid-template-columns:1fr} aside.filters{position:static;max-height:none}
+  .card{grid-template-columns:110px 1fr}.thumb{width:110px;height:110px}
+  .grid2,.aspects,.attr-groups,.summary-row,.steps,.archs,.cards4{grid-template-columns:1fr}
+  .side-box{position:static} .search input+input{display:none}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#/">
+      <img src="assets/logo.png" alt="Yelp" onerror="this.nextElementSibling.textContent='Yelp to Market';this.remove()">
+      <span class="word">to Market</span>
+    </a>
+    <form class="search" id="searchForm">
+      <input id="q" placeholder="restaurant, cuisine…" autocomplete="off">
+      <input id="qcity" placeholder="city or state" autocomplete="off">
+      <button type="submit" aria-label="Search">Search</button>
+    </form>
+    <nav class="links"><a href="#/" id="navList">Restaurants</a><a href="#/about" id="navAbout">How it works</a></nav>
+  </div>
+</header>
+<main id="app"><div class="loading">Loading restaurants…</div></main>
+<footer>Yelp to Market · Student project, Big Data and Smart Data Analytics, LUISS · Data: Yelp Open Dataset, US Census ACS, Statistics Canada · Not affiliated with Yelp</footer>
+
+<script>
+/* ---------- constants ---------- */
+const ARCH = {
+  proven_market:   {name:"Proven market",    color:"var(--proven)", hex:"#0b7a75",
+                    text:"Similar places already do well here: copy a model that works."},
+  weak_competition:{name:"Weak competition", color:"var(--weak)",   hex:"#e07a00",
+                    text:"Similar places exist but get weak reviews: a better place can win their customers."},
+  white_space:     {name:"White space",      color:"var(--white)",  hex:"#5b4bb7",
+                    text:"Few or no similar places yet: demand is estimated from twin zones elsewhere."}
+};
+// metric label, and whether a high value is good for each entry type
+const METRICS = [
+  {k:"pct_demand", l:"Demand", h:"reviews of similar places", good:{proven_market:1,weak_competition:1,white_space:1}},
+  {k:"pct_quality", l:"Quality of similar places", h:"adjusted stars", good:{proven_market:1,weak_competition:-1,white_space:1}},
+  {k:"pct_survival", l:"Survival of similar places", h:"share still open", good:{proven_market:1,weak_competition:1,white_space:1}},
+  {k:"pct_saturation", l:"Saturation", h:"similar places among all places", good:{proven_market:-1,weak_competition:-1,white_space:-1}},
+  {k:"pct_dissatisfaction", l:"Unhappy customers", h:"share of negative reviews", good:{proven_market:-1,weak_competition:1,white_space:-1}},
+  {k:"pct_affinity", l:"Fit with your strengths", h:"competitors weak where you are strong", good:{proven_market:1,weak_competition:1,white_space:1}},
+];
+const CONF = {sufficient:"Solid evidence", partial:"Partial evidence", few_comparables_in_city:"Few comparable places in this city"};
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const PER_PAGE = 20;
+const COLORS = ["#8d6e63","#78909c","#a1887f","#90a4ae","#9e9d24","#bcaaa4"];
+
+/* ---------- state ---------- */
+let ALL = [], ZONES = {}, ABOUT = null;
+const shardCache = {};
+const F = {q:"", city:"", state:"", segment:"", price:new Set(), minStars:0, arch:"", chain:"", photo:false, sort:"success", page:1};
+let listScroll = 0, map = null;
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
+const fmt = (v, d=0) => v == null ? "–" : Number(v).toLocaleString("en-US", {maximumFractionDigits:d, minimumFractionDigits:d});
+const pretty = s => String(s).replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+const dollars = p => p ? "$".repeat(p) : "";
+const hashColor = s => COLORS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+
+function starsHTML(v, lg) {
+  const col = v >= 4.5 ? "#d32323" : v >= 4 ? "#f15c4f" : v >= 3 ? "#ff8a3d" : v >= 2 ? "#ffad48" : "#ffcc4b";
+  let h = "";
+  for (let i = 1; i <= 5; i++) {
+    const f = Math.max(0, Math.min(1, v - i + 1));
+    const bg = f >= 1 ? col : f > 0 ? `linear-gradient(90deg,${col} 50%,#e0e0e0 50%)` : "#e0e0e0";
+    h += `<i style="background:${bg}">★</i>`;
+  }
+  return `<span class="stars ${lg ? "lg" : ""}">${h}</span>`;
+}
+function coverHTML(r, cls) {
+  const ph = `<div class="${cls} ph" style="background:${hashColor(r.name)}">${esc(r.name[0] || "?")}</div>`;
+  if (!r.cover) return ph;
+  return `<img class="${cls}" loading="lazy" src="images/covers/${encodeURIComponent(r.id || r.business_id)}.jpg" alt="" onerror="this.outerHTML=this.dataset.ph" data-ph='${ph.replace(/'/g, "&#39;")}'>`;
+}
+function successText(p) {
+  if (p == null) return "";
+  return `<span class="success">Success index · top ${Math.max(1, Math.round((1 - p) * 100))}% of similar places</span>`;
+}
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + " " + r.status);
+  return r.json();
+}
+async function getDetail(id) {
+  const row = ALL.find(r => r.id === id);
+  if (!row) return null;
+  if (!shardCache[row.shard]) shardCache[row.shard] = getJSON(`data/details/${row.shard}.json`);
+  return (await shardCache[row.shard])[id];
+}
+
+/* ---------- list page ---------- */
+function filtered() {
+  const q = F.q.trim().toLowerCase(), c = F.city.trim().toLowerCase();
+  let out = ALL.filter(r =>
+    (!q || r.name.toLowerCase().includes(q) || (r.categories || []).some(x => x.toLowerCase().includes(q))) &&
+    (!c || r.city.toLowerCase().includes(c) || r.state.toLowerCase() === c) &&
+    (!F.state || r.state === F.state) &&
+    (!F.segment || r.segment === F.segment) &&
+    (!F.price.size || F.price.has(r.price)) &&
+    (r.stars >= F.minStars) &&
+    (!F.arch || (r.archetypes || []).includes(F.arch)) &&
+    (!F.chain || (F.chain === "chain") === !!r.chain) &&
+    (!F.photo || r.cover));
+  const s = {
+    success: (a, b) => (b.success_pct ?? -1) - (a.success_pct ?? -1),
+    reviews: (a, b) => b.reviews - a.reviews,
+    stars: (a, b) => b.stars - a.stars || b.reviews - a.reviews,
+    name: (a, b) => a.name.localeCompare(b.name)
+  }[F.sort];
+  return out.sort(s);
+}
+
+function renderList() {
+  const states = [...new Set(ALL.map(r => r.state))].sort();
+  const rows = filtered();
+  const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
+  F.page = Math.min(F.page, pages);
+  const slice = rows.slice((F.page - 1) * PER_PAGE, F.page * PER_PAGE);
+  const where = F.city || (F.state ? F.state : "North America");
+
+  $("#app").innerHTML = `
+  <div class="list-wrap">
+    <aside class="filters">
+      <h3>Filters</h3>
+      <div class="fgroup"><h4>Price</h4><div class="chips">
+        ${[1,2,3,4].map(p => `<button class="chip-btn ${F.price.has(p) ? "on" : ""}" data-price="${p}">${dollars(p)}</button>`).join("")}
+      </div></div>
+      <div class="fgroup"><h4>State / province</h4>
+        <select id="fState"><option value="">All</option>${states.map(s => `<option ${F.state === s ? "selected" : ""}>${s}</option>`).join("")}</select></div>
+      <div class="fgroup"><h4>Type</h4>
+        <select id="fSeg"><option value="">All</option>
+          <option value="restaurant" ${F.segment === "restaurant" ? "selected" : ""}>Restaurants</option>
+          <option value="food_service" ${F.segment === "food_service" ? "selected" : ""}>Cafés, bakeries & desserts</option></select></div>
+      <div class="fgroup"><h4>Rating</h4><div class="chips">
+        ${[0,3,3.5,4,4.5].map(s => `<button class="chip-btn ${F.minStars === s ? "on" : ""}" data-stars="${s}">${s ? s + "+" : "Any"}</button>`).join("")}
+      </div></div>
+      <div class="fgroup"><h4>Has a proposal of type</h4>
+        <select id="fArch"><option value="">Any</option>${Object.entries(ARCH).map(([k, a]) => `<option value="${k}" ${F.arch === k ? "selected" : ""}>${a.name}</option>`).join("")}</select></div>
+      <div class="fgroup"><h4>Business</h4>
+        <select id="fChain"><option value="">All</option>
+          <option value="independent" ${F.chain === "independent" ? "selected" : ""}>Independent</option>
+          <option value="chain" ${F.chain === "chain" ? "selected" : ""}>Chain (same name in other places)</option></select>
+        <label class="check"><input type="checkbox" id="fPhoto" ${F.photo ? "checked" : ""}> With photo</label></div>
+      <button class="reset" id="fReset">Clear all filters</button>
+    </aside>
+    <div>
+      <div class="results-head">
+        <div><h1>Top restaurants to expand · ${esc(where)}</h1>
+          <div class="muted small">${fmt(rows.length)} businesses with expansion proposals</div></div>
+        <select id="fSort">
+          <option value="success" ${F.sort === "success" ? "selected" : ""}>Sort: success index</option>
+          <option value="reviews" ${F.sort === "reviews" ? "selected" : ""}>Sort: most reviewed</option>
+          <option value="stars" ${F.sort === "stars" ? "selected" : ""}>Sort: highest rated</option>
+          <option value="name" ${F.sort === "name" ? "selected" : ""}>Sort: name</option></select>
+      </div>
+      ${slice.length ? slice.map((r, i) => cardHTML(r, (F.page - 1) * PER_PAGE + i + 1)).join("") : `<div class="empty">No restaurants match these filters.</div>`}
+      ${pagerHTML(pages)}
+    </div>
+  </div>`;
+  bindList();
+}
+
+function cardHTML(r, n) {
+  return `<a class="card" href="#/biz/${encodeURIComponent(r.id)}">
+    ${coverHTML(r, "thumb")}
+    <div>
+      <h2><span class="n">${n}.</span>${esc(r.name)}</h2>
+      <div class="rating">${starsHTML(r.stars)}<b>${r.stars}</b><span class="muted">(${fmt(r.reviews)} reviews)</span></div>
+      <div class="meta-line">
+        ${(r.categories || []).map(c => `<span class="tag">${esc(c)}</span>`).join("")}
+        ${r.price ? `<span class="dot">•</span><b>${dollars(r.price)}</b>` : ""}
+        <span class="dot">•</span><span class="muted">${esc(r.city)}, ${esc(r.state)}</span>
+        ${r.chain ? `<span class="dot">•</span><span class="muted">Chain</span>` : ""}
+      </div>
+      ${successText(r.success_pct)}
+      <div class="props-line">Where to open next</div>
+      <div class="props">${(r.proposal_cities || []).map((c, i) =>
+        `<span class="pill a-${r.archetypes[i]}"><span class="k">${i + 1}</span>${esc(c)}</span>`).join("")}</div>
+    </div></a>`;
+}
+
+function pagerHTML(pages) {
+  if (pages <= 1) return "";
+  const p = F.page, nums = new Set([1, pages, p - 2, p - 1, p, p + 1, p + 2].filter(x => x >= 1 && x <= pages));
+  let h = `<button data-page="${p - 1}" ${p === 1 ? "disabled" : ""}>‹</button>`, last = 0;
+  [...nums].sort((a, b) => a - b).forEach(x => {
+    if (x - last > 1) h += `<button disabled>…</button>`;
+    h += `<button data-page="${x}" class="${x === p ? "on" : ""}">${x}</button>`; last = x;
+  });
+  return `<div class="pager">${h}<button data-page="${p + 1}" ${p === pages ? "disabled" : ""}>›</button></div>`;
+}
+
+function bindList() {
+  const upd = () => { F.page = 1; renderList(); };
+  document.querySelectorAll("[data-price]").forEach(b => b.onclick = () => {
+    const p = +b.dataset.price; F.price.has(p) ? F.price.delete(p) : F.price.add(p); upd(); });
+  document.querySelectorAll("[data-stars]").forEach(b => b.onclick = () => { F.minStars = +b.dataset.stars; upd(); });
+  document.querySelectorAll("[data-page]").forEach(b => b.onclick = () => { F.page = +b.dataset.page; renderList(); window.scrollTo(0, 0); });
+  $("#fState").onchange = e => { F.state = e.target.value; upd(); };
+  $("#fSeg").onchange = e => { F.segment = e.target.value; upd(); };
+  $("#fArch").onchange = e => { F.arch = e.target.value; upd(); };
+  $("#fChain").onchange = e => { F.chain = e.target.value; upd(); };
+  $("#fPhoto").onchange = e => { F.photo = e.target.checked; upd(); };
+  $("#fSort").onchange = e => { F.sort = e.target.value; upd(); };
+  $("#fReset").onclick = () => { Object.assign(F, {q:"", city:"", state:"", segment:"", price:new Set(), minStars:0, arch:"", chain:"", photo:false, page:1});
+    $("#q").value = ""; $("#qcity").value = ""; renderList(); };
+}
+
+/* ---------- detail page ---------- */
+async function renderDetail(id) {
+  $("#app").innerHTML = `<div class="loading">Loading…</div>`;
+  let d;
+  try { d = await getDetail(id); } catch (e) { d = null; }
+  if (!d) { $("#app").innerHTML = `<div class="empty">Restaurant not found. <a class="back" href="#/">Back to the list</a></div>`; return; }
+  d.id = d.business_id;
+  const props = d.proposals || [];
+
+  $("#app").innerHTML = `
+  <div class="hero">${coverHTML(d, "")}
+    <div class="hero-in">
+      <h1>${esc(d.name)}</h1>
+      <div class="rating">${starsHTML(d.stars, true)}<span>${d.stars} (${fmt(d.n_reviews)} reviews)</span></div>
+      <div class="meta-line">
+        ${d.price_range ? `<b>${dollars(d.price_range)}</b><span class="dot">•</span>` : ""}
+        ${(d.categories || []).slice(0, 5).map(c => `<span class="tag">${esc(c)}</span>`).join("")}
+      </div>
+    </div>
+  </div>
+  <a class="back" href="#/">‹ Back to results</a>
+  <div class="detail">
+    <div>
+      <section class="block">
+        <h2>Expansion plan</h2>
+        <p class="lead">Three cities where ${esc(d.name)} could open its next location, one zone (ZIP or postal area) each,
+          ranked by score. ${d.chain ? "Cities where a place with the same name already exists are excluded." : `${esc(d.city)} itself is excluded.`}</p>
+        <div class="summary-row">${props.map(p => `
+          <div class="sum" data-goto="prop${p.rank}">
+            <div class="rk c-${p.archetype}">#${p.rank} · ${ARCH[p.archetype]?.name || pretty(p.archetype)}</div>
+            <h3>${esc(p.city)}, ${esc(p.state)}</h3>
+            <div class="muted small">Zone ${esc(p.zone)} · score ${fmt(p.score, 2)}</div>
+          </div>`).join("")}</div>
+      </section>
+
+      <section class="block">
+        <h2>Map</h2>
+        <p class="lead">Current location and the three proposed zones.</p>
+        <div id="map"></div>
+        <div class="legend">
+          <span><i style="background:var(--red)"></i>Current location</span>
+          ${Object.entries(ARCH).map(([k, a]) => `<span><i style="background:${a.hex}"></i>${a.name}</span>`).join("")}
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>Proposals in detail</h2>
+        ${props.map(p => proposalHTML(p, d)).join("")}
+      </section>
+
+      ${aspectsHTML(d)}
+      ${profileHTML(d)}
+    </div>
+    ${sideHTML(d)}
+  </div>`;
+
+  document.querySelectorAll("[data-goto]").forEach(el => el.onclick = () =>
+    document.getElementById(el.dataset.goto).scrollIntoView({behavior:"smooth", block:"start"}));
+  drawMap(d);
+}
+
+function proposalHTML(p, d) {
+  const a = ARCH[p.archetype] || {name: pretty(p.archetype), hex:"#555", text:""};
+  const z = ZONES[p.zone] || {};
+  const cur = z.country === "CA" ? "C$" : "$";
+  const metrics = METRICS.filter(m => p[m.k] != null).map(m => {
+    const dir = m.good[p.archetype] || 1, v = p[m.k];
+    const fav = dir > 0 ? v : 1 - v;
+    const cls = fav >= 0.6 ? "good" : fav <= 0.4 ? "bad" : "mid";
+    let label = m.l;
+    if (m.k === "pct_affinity" && p.affinity_aspect) label += ` (${pretty(p.affinity_aspect)})`;
+    return `<div class="bar"><div class="lbl"><span>${label} <em>${dir > 0 ? "higher is better" : "lower is better"}</em></span><span>${pct(v)}</span></div>
+      <div class="track"><div class="fill ${cls}" style="width:${Math.max(3, v * 100)}%"></div></div></div>`;
+  }).join("");
+  const isWhite = p.archetype === "white_space";
+  const priceMix = [1,2,3,4].map((k, i) => z["share_price_" + k] ? `<span title="${dollars(k)} ${pct(z["share_price_" + k])}" style="width:${z["share_price_" + k] * 100}%;background:${["#f5b7b1","#ec7063","#c0392b","#7b241c"][i]}"></span>` : "").join("");
+  const chipList = (arr, cls, fn = pretty) => (arr && arr.length) ? `<div class="idea-chips">${arr.map(x => `<span class="idea ${cls}">${esc(fn(x))}</span>`).join("")}</div>` : `<div class="muted small" style="margin-bottom:12px">Not enough data for this zone</div>`;
+  const gaps = (p.zone_gaps || []).slice().sort((x, y) => x.pct - y.pct);
+  const look = p.brightness_level || p.saturation_level
+    ? `<div class="sub-h">Photo look of successful places here</div>
+       <div class="small" style="margin-bottom:12px">Brightness <b>${esc(p.brightness_level || "–")}</b>, colour <b>${esc(p.saturation_level || "–")}</b>
+       ${p.a_brightness_level || p.a_saturation_level ? `<br><span class="muted">Your photos: brightness ${esc(p.a_brightness_level || "–")}, colour ${esc(p.a_saturation_level || "–")}</span>` : ""}</div>` : "";
+
+  return `<div class="prop" id="prop${p.rank}">
+    <div class="prop-head" style="background:${a.hex}">
+      <div class="num">${p.rank}</div>
+      <div><h3>${esc(p.city)}, ${esc(p.state)}</h3><div class="sub">Zone ${esc(p.zone)}${z.country ? " · " + (z.country === "CA" ? "Canada" : "United States") : ""}</div></div>
+      <div class="arch"><b>${a.name}</b><span>Score ${fmt(p.score, 2)}</span></div>
+    </div>
+    <div class="prop-body">
+      <p class="muted small" style="margin:0 0 6px">${a.text}</p>
+      <p class="why">${esc(p.reason ? p.reason.charAt(0).toUpperCase() + p.reason.slice(1) : "")}.</p>
+      ${p.advice_text ? `<div class="advice">${esc(p.advice_text)}</div>
+        <div class="advice-meta">${CONF[p.confidence_flag] || pretty(p.confidence_flag || "")} · ${p.advice_source === "llm" ? "written by a language model from the computed facts" : "template text"}</div>` : ""}
+      <div class="grid2">
+        <div>
+          <div class="sub-h">${isWhite ? "Estimated from twin zones" : "How the zone compares"}</div>
+          ${metrics}
+          <div class="muted small">Percentiles against the other zones of ${esc(p.city)} (or of the state) for this kind of business${isWhite && p.judged_twins ? `; projected from ${p.judged_twins} twin zones` : ""}.</div>
+        </div>
+        <div>
+          <div class="sub-h">Zone snapshot</div>
+          <div class="stats">
+            <div class="stat"><div class="v">${fmt(z.population)}</div><div class="l">Residents</div></div>
+            <div class="stat"><div class="v">${z.median_income ? cur + fmt(z.median_income) : "–"}</div><div class="l">Median household income</div></div>
+            <div class="stat"><div class="v">${fmt(z.median_age, 1)}</div><div class="l">Median age</div></div>
+            <div class="stat"><div class="v">${fmt(z.density)}</div><div class="l">Residents per km²</div></div>
+            <div class="stat"><div class="v">${fmt(z.businesses_open)}</div><div class="l">Open restaurants & food places</div></div>
+            <div class="stat"><div class="v">${fmt(p.comparables_open)}<span class="muted small"> / ${fmt(p.comparables_all)}</span></div><div class="l">Similar places open / ever</div></div>
+          </div>
+          ${priceMix ? `<div class="small muted" style="margin-top:10px">Price mix of the zone ($ → $$$$)</div><div class="pricemix">${priceMix}</div>` : ""}
+          ${p.saturation_pop != null ? `<div class="small muted" style="margin-top:8px">${fmt(p.saturation_pop, 2)} similar places per 1,000 residents</div>` : ""}
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:20px">
+        <div>
+          <div class="sub-h">Competitors here are weak on</div>
+          ${gaps.length ? `<div class="idea-chips">${gaps.map(g => `<span class="idea red" title="worse than in ${pct(1 - g.pct)} of zones">${pretty(g.aspect)} · ${pct(g.pct)}</span>`).join("")}</div>`
+            : chipList(p.competitor_weaknesses, "red")}
+          <div class="sub-h">Your strengths to lean on</div>
+          ${chipList(p.strengths, "green")}
+        </div>
+        <div>
+          <div class="sub-h">Dishes that work for similar places here</div>
+          ${chipList(p.dishes, "", x => x)}
+          <div class="sub-h">Services to add</div>
+          ${chipList(p.services_to_add, "")}
+          ${look}
+        </div>
+      </div>
+      ${p.low_coverage ? `<div class="warn">⚠ Few businesses of this zone are on Yelp: treat this proposal with care.</div>` : ""}
+      ${z.census_complete === false ? `<div class="warn">⚠ Census data for this zone is incomplete.</div>` : ""}
+    </div>
+  </div>`;
+}
+
+function aspectsHTML(d) {
+  const asp = (d.aspects || []).filter(a => a.comp != null);
+  if (!asp.length) return "";
+  return `<section class="block">
+    <h2>What reviewers say</h2>
+    <p class="lead">Share of positive mentions per aspect in ${fmt(d.n_reviews_text)} English reviews and tips, compared with similar places.
+      ${d.aspects_ok === false ? "<b>Few reviews: read with care.</b>" : ""}</p>
+    <div class="aspects">${asp.map(a => {
+      const cls = a.flag === "strength" ? "good" : a.flag === "weakness" ? "bad" : "mid";
+      const badge = a.flag === "strength" ? `<span class="badge s">Strength</span>` : a.flag === "weakness" ? `<span class="badge w">Weakness</span>` : "";
+      const gap = a.gap != null ? `<em>${a.gap >= 0 ? "+" : ""}${Math.round(a.gap * 100)} pts vs similar</em>` : "";
+      return `<div class="bar"><div class="lbl"><span>${pretty(a.aspect)}${badge}</span><span>${gap} ${pct(a.comp)}</span></div>
+        <div class="track"><div class="fill ${cls}" style="width:${Math.max(3, a.comp * 100)}%"></div></div></div>`;
+    }).join("")}</div>
+  </section>`;
+}
+
+function profileHTML(d) {
+  const groups = [
+    ["Cuisine", d.cuisine_labels], ["Offer", d.offer_labels], ["Format", d.format_labels],
+    ["Services", d.services_labels], ["Drinks", d.drinks_labels], ["Diet", d.diet_labels],
+    ["Ambience", d.tags?.ambience], ["Good for", d.tags?.meals], ["Parking", d.tags?.parking],
+    ["Music", d.tags?.music], ["Dietary options", d.tags?.diet], ["Offers", d.has], ["Does not offer", d.has_not]
+  ].filter(([, v]) => v && v.length);
+  const vals = Object.entries(d.values || {}).filter(([, v]) => v != null);
+  if (!groups.length && !vals.length) return "";
+  return `<section class="block">
+    <h2>Profile</h2>
+    <p class="lead">The profile used to find similar places in other cities.</p>
+    <div class="attr-groups">${groups.map(([k, v]) => `<div><h4>${k}</h4><div class="idea-chips">${v.map(x => `<span class="tag">${esc(pretty(x))}</span>`).join("")}</div></div>`).join("")}
+    ${vals.length ? `<div><h4>Details</h4>${vals.map(([k, v]) => `<div class="kv"><span>${{wifi:"Wi-Fi", alcohol:"Alcohol", noise:"Noise level", attire:"Attire"}[k] || pretty(k)}</span><b>${esc(pretty(v))}</b></div>`).join("")}</div>` : ""}
+    </div>
+  </section>`;
+}
+
+function sideHTML(d) {
+  const h = d.hours || {};
+  const hours = DAYS.filter(x => h[x]).map(x => {
+    const [o, c] = h[x].split("-").map(t => { const [hh, mm] = t.split(":"); return `${hh.padStart(2, "0")}:${(mm || "0").padStart(2, "0")}`; });
+    return `<tr><td>${x.slice(0, 3)}</td><td>${o === "00:00" && c === "00:00" ? "Open 24 hours" : `${o} – ${c}`}</td></tr>`;
+  }).join("");
+  return `<aside><div class="side-box">
+    <h3>Location</h3>
+    <div class="small" style="margin-bottom:12px">${esc(d.address || "")}<br>${esc(d.city)}, ${esc(d.state)} ${esc(d.postal_code || "")}</div>
+    <h3>Performance</h3>
+    <div class="kv"><span>Success index</span><b>${d.success_pct != null ? "Top " + Math.max(1, Math.round((1 - d.success_pct) * 100)) + "%" : "–"}</b></div>
+    <div class="kv"><span>Adjusted stars</span><b>${fmt(d.stars_shrunk, 2)}</b></div>
+    <div class="kv"><span>Review volume vs city average</span><b>${d.relative_volume != null ? fmt(d.relative_volume, 1) + "×" : "–"}</b></div>
+    <div class="kv"><span>Reviews / tips</span><b>${fmt(d.n_reviews)} / ${fmt(d.n_tips)}</b></div>
+    <div class="kv"><span>On Yelp since</span><b>${d.first_year || "–"}</b></div>
+    <div class="kv"><span>Type</span><b>${d.segment === "food_service" ? "Food service" : "Restaurant"}${d.chain ? " · chain" : ""}</b></div>
+    ${d.low_coverage_city ? `<div class="warn">⚠ Few businesses of this city are on Yelp.</div>` : ""}
+    ${hours ? `<h3 style="margin-top:16px">Hours</h3><table class="hours">${hours}</table>` : ""}
+  </div></aside>`;
+}
+
+function drawMap(d) {
+  if (map) { map.remove(); map = null; }
+  if (typeof L === "undefined") { $("#map").innerHTML = `<div class="empty">Map not available.</div>`; return; }
+  map = L.map("map", {scrollWheelZoom:false});
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+    attribution:'&copy; OpenStreetMap contributors &copy; CARTO', maxZoom:18}).addTo(map);
+  const home = [d.latitude, d.longitude], pts = [home];
+  L.marker(home, {icon:L.divIcon({className:"", html:`<div class="mk home">★</div>`, iconSize:[34,34], iconAnchor:[17,17]})})
+    .addTo(map).bindPopup(`<b>${esc(d.name)}</b><br>${esc(d.city)}, ${esc(d.state)} · current location`);
+  (d.proposals || []).forEach(p => {
+    const z = ZONES[p.zone];
+    if (!z || z.lat == null) return;
+    const ll = [z.lat, z.lon], a = ARCH[p.archetype] || {hex:"#555", name:p.archetype};
+    pts.push(ll);
+    L.polyline([home, ll], {color:a.hex, weight:2, dashArray:"6 6", opacity:.8}).addTo(map);
+    L.marker(ll, {icon:L.divIcon({className:"", html:`<div class="mk" style="background:${a.hex}">${p.rank}</div>`, iconSize:[30,30], iconAnchor:[15,15]})})
+      .addTo(map).bindPopup(`<b>#${p.rank} ${esc(p.city)}, ${esc(p.state)}</b><br>${a.name} · zone ${esc(p.zone)}`)
+      .on("click", () => document.getElementById("prop" + p.rank).scrollIntoView({behavior:"smooth"}));
+  });
+  map.fitBounds(L.latLngBounds(pts), {padding:[40, 40], maxZoom:11});
+}
+
+/* ---------- about page ---------- */
+async function renderAbout() {
+  if (!ABOUT) { try { ABOUT = await getJSON("data/about.json"); } catch (e) { ABOUT = {}; } }
+  const card = ABOUT.dataset_card || [], cov = ABOUT.f7_coverage || [], lim = ABOUT.f7_limits || [];
+  const dimName = {segment:"Type", chain:"Chain", city_size:"City size", country:"Country", cuisine:"Cuisine frequency", price_range:"Price range"};
+  $("#app").innerHTML = `<div class="about">
+    <h1>How Yelp to Market works</h1>
+    <p class="intro">Pick a restaurant or food place that does well on Yelp. Yelp to Market looks at how places like it perform in every
+      zone of the dataset and proposes three cities, each with a different entry strategy, for its next location.</p>
+    <div class="steps">
+      <div class="step"><div class="n">1</div><h3>Profile</h3><div class="small">Cuisine, offer, format, price and services define what the place is, so we can find similar places.</div></div>
+      <div class="step"><div class="n">2</div><h3>Success</h3><div class="small">Adjusted stars and review volume give a success index, compared only with the same kind of business.</div></div>
+      <div class="step"><div class="n">3</div><h3>Zones</h3><div class="small">For each ZIP or postal area: demand, quality, survival and saturation of similar places, plus census context.</div></div>
+      <div class="step"><div class="n">4</div><h3>Proposals & advice</h3><div class="small">The best zone of three different cities, with advice from reviews and photos of local competitors.</div></div>
+    </div>
+    <h2 style="margin:28px 0 12px">Three entry strategies</h2>
+    <div class="archs">${Object.values(ARCH).map(a => `<div class="archcard" style="background:${a.hex}"><h3>${a.name}</h3><div>${a.text}</div></div>`).join("")}</div>
+    ${card.length ? `<h2 style="margin:32px 0 12px">The data</h2>
+      <div class="cards4">${card.map(c => `<div class="stat"><div class="v">${esc(c.value)}</div><div class="l">${esc(c.measure)}</div></div>`).join("")}</div>` : ""}
+    ${cov.length ? `<h2 style="margin:32px 0 6px">Coverage</h2><p class="muted" style="margin:0 0 12px">Share of selectable businesses that receive three proposals, by group.</p>
+      <table class="t"><tr><th>Group</th><th>Value</th><th class="num">Businesses</th><th class="num">Three proposals</th><th class="num">No proposal</th></tr>
+      ${cov.map(c => `<tr><td>${dimName[c.dimension] || pretty(c.dimension)}</td><td>${esc(pretty(c.value))}</td><td class="num">${fmt(c.businesses)}</td><td class="num">${pct(c.share_three)}</td><td class="num">${pct(c.share_none)}</td></tr>`).join("")}</table>` : ""}
+    ${lim.length ? `<h2 style="margin:32px 0 12px">Limits</h2>
+      <table class="t"><tr><th>Area</th><th>Limit</th><th>Measure</th><th class="num">Value</th></tr>
+      ${lim.map(l => `<tr><td><span class="limit-area">${esc(l.area)}</span></td><td>${esc(l.limitation)}</td><td class="muted">${esc(l.measure)}</td>
+        <td class="num">${l.value == null ? "–" : l.value <= 1 && l.value >= -1 ? fmt(l.value, 2) : fmt(l.value)}</td></tr>`).join("")}</table>` : ""}
+    ${ABOUT.exported_at ? `<p class="muted small" style="margin-top:20px">Data exported ${esc(ABOUT.exported_at)} · ${fmt(ABOUT.restaurants_in_demo)} businesses in this demo.</p>` : ""}
+  </div>`;
+}
+
+/* ---------- router ---------- */
+async function route() {
+  const h = location.hash || "#/";
+  $("#navList").classList.toggle("on", h === "#/");
+  $("#navAbout").classList.toggle("on", h === "#/about");
+  if (h.startsWith("#/biz/")) {
+    if (document.querySelector(".list-wrap")) listScroll = window.scrollY;
+    window.scrollTo(0, 0);
+    await renderDetail(decodeURIComponent(h.slice(6)));
+  } else if (h === "#/about") {
+    window.scrollTo(0, 0);
+    await renderAbout();
+  } else {
+    if (map) { map.remove(); map = null; }
+    renderList();
+    window.scrollTo(0, listScroll);
+  }
+}
+
+$("#searchForm").onsubmit = e => {
+  e.preventDefault();
+  F.q = $("#q").value; F.city = $("#qcity").value; F.page = 1; listScroll = 0;
+  if (location.hash === "#/" || location.hash === "") renderList(); else location.hash = "#/";
+};
+
+(async () => {
+  try {
+    [ALL, ZONES] = await Promise.all([getJSON("data/restaurants.json"), getJSON("data/zones.json")]);
+  } catch (e) {
+    $("#app").innerHTML = `<div class="empty"><b>Data not found.</b><br>Open this page through a local web server
+      (double-click <code>start_demo.command</code>) or from GitHub Pages, not directly as a file.</div>`;
+    return;
+  }
+  window.addEventListener("hashchange", route);
+  route();
+})();
+</script>
+</body>
+</html>
